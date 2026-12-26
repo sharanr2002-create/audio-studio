@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17131d">
+<meta name="description" content="Free offline voice recorder and audio editor">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Audio Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#100e14;--panel:#1b1821;--panel2:#24202b;--line:#393340;--text:#f7f3fa;--muted:#aaa2b2;--accent:#d34c72;--accent2:#f17a91;--good:#7bd6a2}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#19131e,#100e14 55%);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+header{position:sticky;top:0;z-index:5;background:#17131df2;backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:14px max(16px,env(safe-area-inset-left));display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;gap:11px;align-items:center}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#f17a91,#8b315d);display:grid;place-items:center;font-size:20px}.brand strong{font-size:17px;letter-spacing:.2px}.brand small{display:block;color:var(--muted);font-size:11px}
+button,.filebtn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:11px 14px;border-radius:12px;font-weight:650;font-size:13px;cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}button.primary{background:linear-gradient(135deg,#e45d7d,#b83e68);border:0;color:white}button.ghost{background:transparent}button.danger{color:#ff9cae;border-color:#75404d}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px}.hero{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:8px 0 18px}.hero h1{margin:0 0 5px;font-size:25px}.hero p{margin:0;color:var(--muted);font-size:13px}.pill{border:1px solid #55404c;color:#f49ab0;border-radius:30px;padding:6px 10px;font-size:11px;white-space:nowrap}
+.tabs{display:flex;gap:7px;overflow:auto;padding:3px 0 14px}.tab{white-space:nowrap}.tab.active{background:#49303c;border-color:#98516a;color:#ffdce5}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}.panel{background:linear-gradient(180deg,#211d28,#19161f);border:1px solid var(--line);border-radius:18px;padding:17px;min-width:0}.panel h2{font-size:16px;margin:0 0 5px}.sub{color:var(--muted);font-size:12px;margin:0 0 15px;line-height:1.45}
+.recordbox{text-align:center;padding:18px 10px}.level{height:7px;background:#342e3a;border-radius:20px;overflow:hidden;margin:16px 0 9px}.level span{display:block;height:100%;width:0;background:linear-gradient(90deg,#7bd6a2,#f1c56d,#e45d7d);transition:width .08s}
+.timer{font-size:38px;font-variant-numeric:tabular-nums;font-weight:750;letter-spacing:1px;margin:10px 0}.recordbtn{width:76px;height:76px;border-radius:50%;background:#e25377;border:8px solid #5d3445;box-shadow:0 0 0 7px #2e2632;font-size:0;margin:8px auto 14px;display:block}.recordbtn:after{content:"";display:block;width:24px;height:24px;border-radius:50%;background:#fff;margin:auto}.recordbtn.recording:after{border-radius:5px;width:22px;height:22px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.center{text-align:center}.muted{color:var(--muted)}.small{font-size:11px;color:var(--muted)}
+.wavewrap{background:#141119;border:1px solid var(--line);border-radius:12px;padding:8px;margin:12px 0}.wave{width:100%;height:115px;display:block}
+input[type=range]{width:100%;accent-color:var(--accent)}input[type=number],input[type=text],select{width:100%;background:#141119;border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--text);font:inherit}
+.field{display:grid;gap:6px;margin:10px 0}.field label{font-size:12px;color:#c9c1cf}.rangegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.clip{display:flex;gap:10px;align-items:center;padding:12px;background:#17141d;border:1px solid var(--line);border-radius:12px;margin:8px 0}.clipinfo{flex:1;min-width:0}.clipinfo strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.clipinfo small{color:var(--muted);font-size:11px}.clip input{accent-color:var(--accent)}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}
+.notice{background:#28212b;border:1px solid #54404b;color:#d7cbd7;padding:11px 12px;border-radius:12px;font-size:12px;line-height:1.5;margin:12px 0}
+.status{font-size:12px;color:var(--good);min-height:18px;margin-top:10px}
+.hidden{display:none!important}footer{text-align:center;color:#827b89;font-size:11px;padding:20px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.hero h1{font-size:22px}.panel{padding:15px}main{padding:16px 12px 40px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">〽</div><div><strong>Audio Studio</strong><small>Record · Clean · Edit</small></div></div><button class="ghost" id="installBtn" hidden>Install</button></header>
+<main>
+  <div class="hero"><div><h1>Your voice, made clearer.</h1><p>Record and edit audio privately on this device.</p></div><span class="pill">FREE · OFFLINE READY</span></div>
+  <div class="tabs"><button class="tab active" data-tab="record">Record</button><button class="tab" data-tab="library">Library</button><button class="tab" data-tab="editor">Editor</button></div>
+  <section id="recordTab">
+    <div class="grid">
+      <div class="panel recordbox">
+        <h2>Voice recorder</h2><p class="sub">Use a quiet room and keep the microphone close for the cleanest result.</p>
+        <div class="timer" id="timer">00:00</div>
+        <div class="level"><span id="levelBar"></span></div><div class="small" id="recState">Ready to record</div>
+        <button class="recordbtn" id="recordBtn" aria-label="Start recording"></button>
+        <div class="row"><button id="pauseBtn" disabled>Pause</button><button id="stopBtn" disabled>Finish recording</button></div>
+        <div class="notice">For best quality, allow microphone access and use an external microphone if available. iPhone recording support depends on the browser and microphone.</div>
+        <div class="status" id="recordStatus"></div>
+      </div>
+      <div class="panel">
+        <h2>Recording quality</h2><p class="sub">Choose a format and microphone processing mode.</p>
+        <div class="field"><label for="format">Recording format</label><select id="format"><option value="audio/webm;codecs=opus">WebM / Opus (compact, where supported)</option><option value="audio/mp4">M4A / MP4 (where supported)</option><option value="audio/webm">WebM (fallback)</option></select></div>
+        <div class="field"><label for="micMode">Microphone processing</label><select id="micMode"><option value="clean">Clean voice (browser processing)</option><option value="raw">Raw microphone (no browser processing)</option></select></div>
+        <div class="notice">The browser may choose the actual recording codec. Exported edited audio is WAV for broad compatibility.</div>
+        <button class="primary" id="importBtn">Import audio file</button><input id="fileInput" type="file" accept="audio/*" multiple hidden>
+      </div>
+    </div>
+  </section>
+  <section id="libraryTab" class="hidden">
+    <div class="panel"><h2>Audio library</h2><p class="sub">Recordings and imported clips stored on this device.</p><div id="libraryList"><p class="muted">No audio files yet. Record or import an audio file.</p></div></div>
+  </section>
+  <section id="editorTab" class="hidden">
+    <div class="panel">
+      <h2>Audio editor</h2><p class="sub">Choose a clip from your library, trim it, clean it, or combine selected clips.</p>
+      <div class="field"><label for="activeClip">Current audio</label><select id="activeClip"><option value="">Choose a recording</option></select></div>
+      <div class="wavewrap"><canvas class="wave" id="wave" width="900" height="230"></canvas></div>
+      <div class="row"><button id="playBtn" disabled>▶ Play</button><button id="stopPlayBtn" disabled>■ Stop</button></div>
+      <div class="rangegrid">
+        <div class="field"><label for="trimStart">Trim start (seconds)</label><input id="trimStart" type="number" min="0" step=".1" value="0"></div>
+        <div class="field"><label for="trimEnd">Trim end (seconds)</label><input id="trimEnd" type="number" min="0" step=".1" value="0"></div>
+      </div>
+      <div class="actions"><button id="trimBtn" disabled>Apply trim</button><button id="cleanBtn" disabled class="primary">Strong noise reduction</button></div>
+      <div class="notice"><b>Noise reduction:</b> this first version uses offline high-pass filtering, adaptive noise gating and voice dynamics. It is effective for steady room noise, fans and low-level hiss, but is not AI source separation and cannot perfectly remove changing sounds or noise overlapping speech.</div>
+      <div class="field"><label for="noiseStrength">Noise reduction strength</label><input id="noiseStrength" type="range" min="1" max="10" value="8"><div class="small" id="strengthLabel">Strong · 8/10</div></div>
+      <div class="actions"><button id="mergeBtn" disabled>Merge selected clips</button><button id="exportBtn" disabled class="primary">Export WAV</button></div>
+      <div id="mergeList"></div><div class="status" id="editStatus"></div>
+    </div>
+  </section>
+</main>
+<footer>Audio Studio · Audio stays on your device unless you choose to share it.</footer>
+<script src="./app.js"></script>
+</body></html>
