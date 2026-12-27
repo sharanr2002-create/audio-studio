@@ -18,7 +18,35 @@ async function loadActive(){const c=clips.find(x=>x.id===$('activeClip').value);
 $('activeClip').onchange=loadActive;
 function decodeBlob(blob){return new Promise(async(resolve,reject)=>{try{const ctx=new (window.AudioContext||window.webkitAudioContext)();const a=await blob.arrayBuffer();const b=await ctx.decodeAudioData(a);await ctx.close();resolve(b)}catch(e){reject(e)}})}
 function drawWave(buf){const c=$('wave'),x=c.getContext('2d'),w=c.width,h=c.height;x.clearRect(0,0,w,h);x.fillStyle='#17131d';x.fillRect(0,0,w,h);x.strokeStyle='#4c3b4c';x.beginPath();x.moveTo(0,h/2);x.lineTo(w,h/2);x.stroke();if(!buf)return;const data=buf.getChannelData(0),step=Math.ceil(data.length/w),amp=h*.42;x.strokeStyle='#e66c8c';x.lineWidth=2;x.beginPath();for(let i=0;i<w;i++){let min=1,max=-1;for(let j=0;j<step;j++){const v=data[i*step+j]||0;if(v<min)min=v;if(v>max)max=v}x.moveTo(i,h/2+min*amp);x.lineTo(i,h/2+max*amp)}x.stroke()}
-async function startRecording(){try{stream=await navigator.mediaDevices.getUserMedia({audio:$('micMode').value==='raw'?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});let mime=$('format').value;if(!MediaRecorder.isTypeSupported(mime))mime='';recorder=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:192000}:{audioBitsPerSecond:192000});chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=saveRecording;recorder.start(250);startedAt=Date.now();elapsed=0;timerInt=setInterval(()=>$('timer').textContent=fmt(elapsed+(Date.now()-startedAt)/1000),200);$('recordBtn').classList.add('recording');$('recordBtn').disabled=true;$('pauseBtn').disabled=false;$('stopBtn').disabled=false;say('recState','Recording…');say('recordStatus','Microphone active');startMeter(stream)}catch(e){say('recordStatus','Microphone access failed: '+e.message)}}
+async function startRecording(){try{
+  const mode=$('micMode').value;
+  const supported=navigator.mediaDevices.getSupportedConstraints?.()||{};
+  const audio={};
+  if(supported.echoCancellation)audio.echoCancellation=mode==='raw'?false:false;
+  if(supported.noiseSuppression)audio.noiseSuppression=mode!=='raw';
+  if(supported.autoGainControl)audio.autoGainControl=false;
+  if(supported.channelCount)audio.channelCount={ideal:1};
+  if(supported.sampleRate)audio.sampleRate={ideal:48000};
+  stream=await navigator.mediaDevices.getUserMedia({audio});
+  const track=stream.getAudioTracks()[0],settings=track?.getSettings?.()||{};
+  const chosen=$('format').value;
+  const candidates=[chosen,'audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'];
+  const mime=candidates.find(v=>v&&MediaRecorder.isTypeSupported(v))||'';
+  const opts={audioBitsPerSecond:256000};if(mime)opts.mimeType=mime;
+  recorder=new MediaRecorder(stream,opts);chunks=[];
+  recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  recorder.onstop=saveRecording;recorder.start(500);
+  startedAt=Date.now();elapsed=0;
+  timerInt=setInterval(()=>$('timer').textContent=fmt(elapsed+(Date.now()-startedAt)/1000),200);
+  $('recordBtn').classList.add('recording');$('recordBtn').disabled=true;
+  $('pauseBtn').disabled=false;$('stopBtn').disabled=false;
+  say('recState','Recording · '+(recorder.mimeType||'browser audio'));
+  const details=[];
+  if(settings.sampleRate)details.push((settings.sampleRate/1000).toFixed(1)+' kHz');
+  if(settings.channelCount)details.push(settings.channelCount+' channel');
+  say('recordStatus','Microphone active · '+(details.join(' · ')||'native microphone settings'));
+  startMeter(stream)
+}catch(e){say('recordStatus','Microphone access failed: '+e.message)}}
 function startMeter(s){try{analyserCtx=new AudioContext();const src=analyserCtx.createMediaStreamSource(s);analyser=analyserCtx.createAnalyser();analyser.fftSize=256;src.connect(analyser);const arr=new Uint8Array(analyser.frequencyBinCount);const tick=()=>{if(!analyser)return;analyser.getByteTimeDomainData(arr);let sum=0;for(const v of arr)sum+=(v-128)**2;const rms=Math.sqrt(sum/arr.length)/128;$('levelBar').style.width=Math.min(100,rms*260)+'%';meterFrame=requestAnimationFrame(tick)};tick()}catch{}}
 function stopMeter(){if(meterFrame)cancelAnimationFrame(meterFrame);analyser=null;if(analyserCtx)analyserCtx.close();analyserCtx=null;$('levelBar').style.width='0%'}
 function stopRecording(){if(!recorder||recorder.state==='inactive')return;recorder.stop();stream?.getTracks().forEach(t=>t.stop());clearInterval(timerInt);stopMeter();$('recordBtn').classList.remove('recording');$('recordBtn').disabled=false;$('pauseBtn').disabled=true;$('stopBtn').disabled=true;say('recState','Saving recording…')}
@@ -32,15 +60,54 @@ $('playBtn').onclick=()=>{if(!activeBuffer)return;const blob=bufferToWav(activeB
 $('stopPlayBtn').onclick=()=>{audioEl.pause();audioEl.currentTime=0;$('stopPlayBtn').disabled=true};
 function trimBuffer(buf,start,end){start=Math.max(0,Math.min(buf.duration,start));end=Math.max(start,Math.min(buf.duration,end));const rate=buf.sampleRate,from=Math.floor(start*rate),to=Math.floor(end*rate),len=to-from;if(len<1)throw Error('Trim range is empty');const out=new AudioBuffer({length:len,numberOfChannels:buf.numberOfChannels,sampleRate:rate});for(let ch=0;ch<buf.numberOfChannels;ch++)out.copyToChannel(buf.getChannelData(ch).slice(from,to),ch);return out}
 $('trimBtn').onclick=async()=>{try{const end=Number($('trimEnd').value)||activeBuffer.duration;const out=trimBuffer(activeBuffer,Number($('trimStart').value)||0,end);activeBuffer=out;await saveBufferAsNew('Trimmed audio',out);drawWave(out);$('trimStart').value=0;$('trimEnd').value=out.duration.toFixed(1);say('editStatus','Trimmed copy saved. Original kept unchanged.')}catch(e){say('editStatus',e.message)}};
-function noiseReduce(buf,strength){const rate=buf.sampleRate,channels=buf.numberOfChannels,len=buf.length,out=new AudioBuffer({length:len,numberOfChannels:channels,sampleRate:rate});const attack=.012,release=.12,thresholdDb=-58+(strength-1)*2.1,threshold=Math.pow(10,thresholdDb/20);for(let ch=0;ch<channels;ch++){const src=buf.getChannelData(ch),dst=out.getChannelData(ch);let prevX=0,prevY=0,env=0,gain=0;const atk=Math.exp(-1/(rate*attack)),rel=Math.exp(-1/(rate*release));for(let i=0;i<len;i++){let y=src[i]-prevX+.965*prevY;prevX=src[i];prevY=y;const a=Math.abs(y);env=a>env?atk*env+(1-atk)*a:rel*env+(1-rel)*a;let target=env<threshold?0.10:Math.min(1,env/(threshold*1.8));if(target>gain)gain+=.025*(target-gain);else gain+=.004*(target-gain);dst[i]=y*gain;}}return out}
+function fft(re,im,inverse=false){
+ const n=re.length;
+ for(let i=1,j=0;i<n;i++){let bit=n>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+ for(let len=2;len<=n;len<<=1){const ang=2*Math.PI/len*(inverse?1:-1),wr0=Math.cos(ang),wi0=Math.sin(ang);for(let i=0;i<n;i+=len){let wr=1,wi=0;for(let j=0;j<len/2;j++){const u=i+j,v=i+j+len/2,tr=wr*re[v]-wi*im[v],ti=wr*im[v]+wi*re[v];re[v]=re[u]-tr;im[v]=im[u]-ti;re[u]+=tr;im[u]+=ti;const nw=wr*wr0-wi*wi0;wi=wr*wi0+wi*wr0;wr=nw}}}
+ if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}
+}
+function noiseReduce(buf,strength,noiseStart,noiseEnd){
+ const N=2048,hop=512,channels=buf.numberOfChannels,len=buf.length,rate=buf.sampleRate;
+ const win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1));
+ const frames=[];for(let start=-N+hop;start<len;start+=hop)frames.push(start);
+ const from=Math.max(0,Math.floor(noiseStart*rate)),to=Math.min(len,Math.floor(noiseEnd*rate));
+ if(to-from<rate*.15)throw Error('Choose at least 0.15 seconds of noise-only audio for the noise sample.');
+ const noiseProfiles=[];
+ for(let ch=0;ch<channels;ch++){
+  const src=buf.getChannelData(ch),profile=new Float64Array(N/2+1);let count=0;
+  for(const start of frames){const center=start+N/2;if(center<from||center>=to)continue;const re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++){const p=start+i;re[i]=(p>=0&&p<len?src[p]:0)*win[i]}fft(re,im);for(let k=0;k<=N/2;k++)profile[k]+=Math.hypot(re[k],im[k]);count++}
+  if(!count)throw Error('The selected noise sample is too short. Choose a longer section with no speech.');
+  for(let k=0;k<profile.length;k++)profile[k]/=count;
+  noiseProfiles.push(profile)
+ }
+ const out=new AudioBuffer({length:len,numberOfChannels:channels,sampleRate:rate});
+ const amount=1.05+(strength-1)*.105, floor=.16-(strength-1)*.009;
+ for(let ch=0;ch<channels;ch++){
+  const src=buf.getChannelData(ch),dst=out.getChannelData(ch),profile=noiseProfiles[ch];
+  const accum=new Float64Array(len),weight=new Float64Array(len);let previous=new Float64Array(N/2+1);
+  for(const start of frames){
+   const re=new Float64Array(N),im=new Float64Array(N);
+   for(let i=0;i<N;i++){const p=start+i;re[i]=(p>=0&&p<len?src[p]:0)*win[i]}
+   fft(re,im);
+   const gains=new Float64Array(N/2+1);
+   for(let k=0;k<=N/2;k++){const mag=Math.hypot(re[k],im[k]),noise=profile[k];let g=1-amount*noise/(mag+1e-8);g=Math.max(floor,Math.min(1,g));gains[k]=.72*g+.28*previous[k];}
+   for(let k=1;k<N/2;k++){const g=(gains[k-1]+2*gains[k]+gains[k+1])/4;gains[k]=g}
+   for(let k=0;k<=N/2;k++){const g=gains[k];re[k]*=g;im[k]*=g;if(k>0&&k<N/2){re[N-k]=re[k];im[N-k]=-im[k]}}
+   previous.set(gains);fft(re,im,true);
+   for(let i=0;i<N;i++){const p=start+i;if(p>=0&&p<len){accum[p]+=re[i]*win[i];weight[p]+=win[i]*win[i]}}
+  }
+  for(let i=0;i<len;i++)dst[i]=weight[i]>1e-8?accum[i]/weight[i]:src[i];
+ }
+ return out
+}
 $('noiseStrength').oninput=()=>say('strengthLabel',($('noiseStrength').value>=8?'Strong':$('noiseStrength').value>=5?'Medium':'Gentle')+' · '+$('noiseStrength').value+'/10');
-$('cleanBtn').onclick=async()=>{try{say('editStatus','Reducing steady background noise…');await new Promise(r=>setTimeout(r,30));const out=noiseReduce(activeBuffer,Number($('noiseStrength').value));activeBuffer=out;await saveBufferAsNew('Noise reduced',out);drawWave(out);$('trimStart').value=0;$('trimEnd').value=out.duration.toFixed(1);say('editStatus','Noise-reduced copy saved. Original kept unchanged.')}catch(e){say('editStatus','Could not process audio: '+e.message)}};
+$('cleanBtn').onclick=async()=>{try{say('editStatus','Reducing steady background noise…');await new Promise(r=>setTimeout(r,30));const out=noiseReduce(activeBuffer,Number($('noiseStrength').value),Number($('noiseSampleStart').value)||0,Number($('noiseSampleEnd').value)||1);activeBuffer=out;await saveBufferAsNew('Noise reduced',out);drawWave(out);$('trimStart').value=0;$('trimEnd').value=out.duration.toFixed(1);say('editStatus','Noise-reduced copy saved. Original kept unchanged.')}catch(e){say('editStatus','Could not process audio: '+e.message)}};
 async function saveBufferAsNew(label,buf){const blob=bufferToWav(buf);await dbPut({id:uid(),name:label+' '+new Date().toLocaleTimeString(),blob,duration:buf.duration,created:Date.now(),source:'Edited WAV'});await refresh();$('activeClip').value=clips[0]?.id||'';activeId=$('activeClip').value}
 function bufferToWav(buffer){const channels=buffer.numberOfChannels,rate=buffer.sampleRate,len=buffer.length,bytes=44+len*channels*2,ab=new ArrayBuffer(bytes),v=new DataView(ab);const write=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};write(0,'RIFF');v.setUint32(4,bytes-8,true);write(8,'WAVE');write(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,rate,true);v.setUint32(28,rate*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);write(36,'data');v.setUint32(40,bytes-44,true);let offset=44;for(let i=0;i<len;i++)for(let ch=0;ch<channels;ch++){let s=Math.max(-1,Math.min(1,buffer.getChannelData(ch)[i]));v.setInt16(offset,s<0?s*32768:s*32767,true);offset+=2}return new Blob([ab],{type:'audio/wav'})}
 $('exportBtn').onclick=()=>{if(!activeBuffer)return;downloadBlob(bufferToWav(activeBuffer),'audio-studio-export.wav')};
 function downloadBlob(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
 $('mergeBtn').onclick=async()=>{try{const ids=[...document.querySelectorAll('.merge-check:checked')].map(x=>x.value);if(ids.length<2){say('editStatus','Select at least two clips to merge.');return}say('editStatus','Preparing clips…');const buffers=[];for(const id of ids){const c=clips.find(x=>x.id===id);buffers.push(await decodeBlob(c.blob))}const rate=buffers[0].sampleRate,channels=Math.max(...buffers.map(b=>b.numberOfChannels)),total=buffers.reduce((n,b)=>n+Math.ceil(b.duration*rate),0),out=new AudioBuffer({length:total,numberOfChannels:channels,sampleRate:rate});let pos=0;for(const b of buffers){const frames=Math.ceil(b.duration*rate);for(let ch=0;ch<channels;ch++){const src=b.getChannelData(Math.min(ch,b.numberOfChannels-1));out.getChannelData(ch).set(src,pos)}pos+=frames}await saveBufferAsNew('Merged audio',out);$('activeClip').value=clips[0].id;await loadActive();say('editStatus','Merged '+ids.length+' clips in the selected order.')}catch(e){say('editStatus','Merge failed: '+e.message)}};
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('installBtn').hidden=false});
 $('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();deferredInstall=null}else alert('On iPhone: tap Share, then Add to Home Screen. On Android: use the browser menu and choose Install app.');};
 (async()=>{db=await openDB();await refresh();if(!navigator.mediaDevices?.getUserMedia){say('recordStatus','This browser does not support microphone recording. Open the app over HTTPS in a modern browser.')}})().catch(e=>say('recordStatus','Storage could not be initialized: '+e.message));
