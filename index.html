@@ -49,7 +49,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}input[type=number],input
       <div class="panel">
         <h2>Recording quality</h2><p class="sub">Choose a format and microphone processing mode.</p>
         <div class="field"><label for="format">Recording format</label><select id="format"><option value="audio/webm;codecs=opus">WebM / Opus (compact, where supported)</option><option value="audio/mp4">M4A / MP4 (where supported)</option><option value="audio/webm">WebM (fallback)</option></select></div>
-        <div class="field"><label for="micMode">Microphone processing</label><select id="micMode"><option value="clean">Natural voice + background noise suppression</option><option value="raw">Studio raw (no automatic processing)</option></select></div>
+        <div class="field"><label for="micMode">Microphone processing</label><select id="micMode"><option value="raw">Natural studio capture (preserve your voice)</option><option value="clean">Browser noise suppression (may colour voice)</option></select></div>
         <div class="notice">The browser may choose the actual recording codec. Exported edited audio is WAV for broad compatibility.</div>
         <button class="primary" id="importBtn">Import audio file</button><input id="fileInput" type="file" accept="audio/*" multiple hidden>
       </div>
