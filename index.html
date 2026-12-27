@@ -33,7 +33,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}input[type=number],input
 <body>
 <header><div class="brand"><div class="logo">〽</div><div><strong>Audio Studio</strong><small>Record · Clean · Edit</small></div></div><button class="ghost" id="installBtn" hidden>Install</button></header>
 <main>
-  <div class="hero"><div><h1>Your voice, made clearer.</h1><p>Record and edit audio privately on this device.</p></div><span class="pill">FREE · OFFLINE READY</span></div>
+  <div class="hero"><div><h1>Your voice, made clearer.</h1><p>Record natural-sounding voice and reduce steady background noise on this device.</p></div><span class="pill">FREE · OFFLINE READY</span></div>
   <div class="tabs"><button class="tab active" data-tab="record">Record</button><button class="tab" data-tab="library">Library</button><button class="tab" data-tab="editor">Editor</button></div>
   <section id="recordTab">
     <div class="grid">
@@ -49,7 +49,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}input[type=number],input
       <div class="panel">
         <h2>Recording quality</h2><p class="sub">Choose a format and microphone processing mode.</p>
         <div class="field"><label for="format">Recording format</label><select id="format"><option value="audio/webm;codecs=opus">WebM / Opus (compact, where supported)</option><option value="audio/mp4">M4A / MP4 (where supported)</option><option value="audio/webm">WebM (fallback)</option></select></div>
-        <div class="field"><label for="micMode">Microphone processing</label><select id="micMode"><option value="clean">Clean voice (browser processing)</option><option value="raw">Raw microphone (no browser processing)</option></select></div>
+        <div class="field"><label for="micMode">Microphone processing</label><select id="micMode"><option value="clean">Natural voice + background noise suppression</option><option value="raw">Studio raw (no automatic processing)</option></select></div>
         <div class="notice">The browser may choose the actual recording codec. Exported edited audio is WAV for broad compatibility.</div>
         <button class="primary" id="importBtn">Import audio file</button><input id="fileInput" type="file" accept="audio/*" multiple hidden>
       </div>
@@ -69,8 +69,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}input[type=number],input
         <div class="field"><label for="trimEnd">Trim end (seconds)</label><input id="trimEnd" type="number" min="0" step=".1" value="0"></div>
       </div>
       <div class="actions"><button id="trimBtn" disabled>Apply trim</button><button id="cleanBtn" disabled class="primary">Strong noise reduction</button></div>
-      <div class="notice"><b>Noise reduction:</b> this first version uses offline high-pass filtering, adaptive noise gating and voice dynamics. It is effective for steady room noise, fans and low-level hiss, but is not AI source separation and cannot perfectly remove changing sounds or noise overlapping speech.</div>
-      <div class="field"><label for="noiseStrength">Noise reduction strength</label><input id="noiseStrength" type="range" min="1" max="10" value="8"><div class="small" id="strengthLabel">Strong · 8/10</div></div>
+      <div class="notice"><b>New spectral noise reduction:</b> select a short part containing only room noise (no talking), then the editor learns its sound and reduces matching noise while preserving your voice pitch and timing. It works best for fans, AC, hum and steady hiss; changing sounds may remain.</div>
+      <div class="rangegrid"><div class="field"><label for="noiseSampleStart">Noise sample start (seconds)</label><input id="noiseSampleStart" type="number" min="0" step=".1" value="0"></div><div class="field"><label for="noiseSampleEnd">Noise sample end (seconds)</label><input id="noiseSampleEnd" type="number" min=".15" step=".1" value="1"></div></div><p class="small">Tip: record 2–3 seconds of silence/room tone before speaking. Set the sample range to that section.</p><div class="field"><label for="noiseStrength">Noise reduction strength</label><input id="noiseStrength" type="range" min="1" max="10" value="8"><div class="small" id="strengthLabel">Strong · 8/10</div></div>
       <div class="actions"><button id="mergeBtn" disabled>Merge selected clips</button><button id="exportBtn" disabled class="primary">Export WAV</button></div>
       <div id="mergeList"></div><div class="status" id="editStatus"></div>
     </div>
